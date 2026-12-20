@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import type { Book, ReadingPosition } from '../book/types';
+import { syncNow, type LocalStore } from './engine';
+import { emptyState, mergeState } from './merge';
+import { MemoryProvider } from './provider';
+import { Vault, WrongPassphraseError } from './vault';
+
+const pos = (bookId: string, updatedAt: number, minutesRead = 1): ReadingPosition => ({
+  bookId,
+  blockId: `b${updatedAt}`,
+  offset: 0,
+  percent: 0.1,
+  updatedAt,
+  lastOpenedAt: updatedAt,
+  wpm: 230,
+  minutesRead,
+});
+
+describe('Vault', () => {
+  it('round-trips data and never stores plain text', async () => {
+    const { vault, header } = await Vault.create('correct horse battery', 1000);
+    const sealed = await vault.encryptJson({ note: 'private work document' });
+    expect(new TextDecoder().decode(sealed)).not.toContain('private');
+    const reopened = await Vault.open('correct horse battery', header);
+    expect(await reopened.decryptJson(sealed)).toEqual({ note: 'private work document' });
+  });
+
+  it('rejects a wrong passphrase', async () => {
+    const { header } = await Vault.create('correct horse battery', 1000);
+    await expect(Vault.open('wrong passphrase!', header)).rejects.toBeInstanceOf(WrongPassphraseError);
+  });
+
+  it('uses a fresh IV every time', async () => {
+    const { vault } = await Vault.create('correct horse battery', 1000);
+    const a = await vault.encryptJson('same');
+    const b = await vault.encryptJson('same');
+    expect(a).not.toEqual(b);
+  });
+
+  it('refuses short passphrases', async () => {
+    await expect(Vault.create('short')).rejects.toThrow();
+  });
+});
+
+describe('mergeState', () => {
+  it('keeps the newest reading position from either device', () => {
+    const laptop = { ...emptyState(), books: { a: { addedAt: 1, hasFile: true } }, positions: { a: pos('a', 50, 30) } };
+    const phone = { ...emptyState(), books: { a: { addedAt: 1, hasFile: false } }, positions: { a: pos('a', 80, 10) } };
+    const merged = mergeState(laptop, phone);
+    expect(merged.positions.a.updatedAt).toBe(80);
+    expect(merged.positions.a.minutesRead).toBe(30);
+    expect(merged.books.a.hasFile).toBe(true);
+  });
+
+  it('lets a later delete win over an earlier add', () => {
+    const a = { ...emptyState(), books: { x: { addedAt: 10, hasFile: true } }, positions: { x: pos('x', 12) } };
+    const b = { ...emptyState(), deleted: { x: 20 } };
+    const merged = mergeState(a, b);
+    expect(merged.books.x).toBeUndefined();
+    expect(merged.positions.x).toBeUndefined();
+  });
+
+  it('brings back a book re-added after it was deleted', () => {
+    const a = { ...emptyState(), books: { x: { addedAt: 30, hasFile: true } } };
+    const b = { ...emptyState(), deleted: { x: 20 } };
+    expect(mergeState(a, b).books.x).toBeDefined();
+  });
+});
+
+function memoryStore(): LocalStore & { books: Map<string, Book>; files: Map<string, ArrayBuffer>; positions: Map<string, ReadingPosition> } {
+  const books = new Map<string, Book>();
+  const files = new Map<string, ArrayBuffer>();
+  const positions = new Map<string, ReadingPosition>();
+  return {
+    books,
+    files,
+    positions,
+    listBooks: async () => [...books.values()],
+    saveBook: async (b, bytes) => {
+      books.set(b.id, b);
+      if (bytes) files.set(b.id, bytes);
+    },
+    getFile: async (id) => files.get(id),
+    hasFile: async (id) => files.has(id),
+    deleteBook: async (id) => {
+      books.delete(id);
+      files.delete(id);
+      positions.delete(id);
+    },
+    listPositions: async () => [...positions.values()],
+    savePosition: async (p) => void positions.set(p.bookId, p),
+    getDeleted: async () => ({}),
+  };
+}
+
+const sampleBook = (id: string): Book => ({
+  id,
+  title: 'Confidential board report',
+  pageCount: 1,
+  blocks: [{ id: 'b0', kind: 'p', text: 'Secret numbers', page: 1, chapter: 0, words: 2 }],
+  chapters: [{ title: 'Opening pages', start: 0, words: 2 }],
+  contentsGenerated: true,
+  totalWords: 2,
+  ocrPages: 0,
+  createdAt: 5,
+  fileSize: 3,
+});
+
+describe('syncNow', () => {
+  it('moves a book and its place from laptop to phone, encrypted on the server', async () => {
+    const server = new MemoryProvider();
+    const { vault, header } = await Vault.create('correct horse battery', 1000);
+    const laptop = memoryStore();
+    const phone = memoryStore();
+    await laptop.saveBook(sampleBook('abc'), new Uint8Array([1, 2, 3]).buffer);
+    await laptop.savePosition(pos('abc', 100));
+
+    const up = await syncNow(laptop, server, vault, header);
+    expect(up.uploaded).toBe(1);
+    for (const bytes of server.files.values()) {
+      const text = new TextDecoder().decode(bytes);
+      expect(text).not.toContain('Secret');
+      expect(text).not.toContain('Confidential');
+    }
+    expect([...server.files.keys()].some((k) => k.includes('abc'))).toBe(false);
+
+    const down = await syncNow(phone, server, vault, header);
+    expect(down.downloaded).toBe(1);
+    expect(phone.books.get('abc')?.title).toBe('Confidential board report');
+    expect(new Uint8Array(phone.files.get('abc')!)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(phone.positions.get('abc')?.updatedAt).toBe(100);
+
+    // Read further on the phone; the laptop picks it up.
+    await phone.savePosition(pos('abc', 200));
+    await syncNow(phone, server, vault, header);
+    await syncNow(laptop, server, vault, header);
+    expect(laptop.positions.get('abc')?.updatedAt).toBe(200);
+  });
+});

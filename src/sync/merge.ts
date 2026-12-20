@@ -1,0 +1,42 @@
+import type { ReadingPosition } from '../book/types';
+
+/** The small encrypted file that tells each device what the others have done. */
+export interface SyncState {
+  version: 1;
+  books: Record<string, { addedAt: number; hasFile: boolean }>;
+  positions: Record<string, ReadingPosition>;
+  /** Books removed on some device, with when, so they are not brought back. */
+  deleted: Record<string, number>;
+}
+
+export const emptyState = (): SyncState => ({ version: 1, books: {}, positions: {}, deleted: {} });
+
+/** Combine two devices' states. Newest reading position wins; a delete wins over an older add. */
+export function mergeState(a: SyncState, b: SyncState): SyncState {
+  const out = emptyState();
+  for (const s of [a, b]) {
+    for (const [id, t] of Object.entries(s.deleted)) out.deleted[id] = Math.max(out.deleted[id] ?? 0, t);
+  }
+  for (const s of [a, b]) {
+    for (const [id, info] of Object.entries(s.books)) {
+      if ((out.deleted[id] ?? 0) >= info.addedAt) continue;
+      const prev = out.books[id];
+      out.books[id] = prev ? { addedAt: Math.min(prev.addedAt, info.addedAt), hasFile: prev.hasFile || info.hasFile } : { ...info };
+    }
+  }
+  for (const s of [a, b]) {
+    for (const [id, pos] of Object.entries(s.positions)) {
+      if (!out.books[id]) continue;
+      const prev = out.positions[id];
+      if (!prev || pos.updatedAt > prev.updatedAt) {
+        out.positions[id] = {
+          ...pos,
+          // Time spent reading adds up across devices, so keep the larger total.
+          minutesRead: Math.max(pos.minutesRead, prev?.minutesRead ?? 0),
+          lastOpenedAt: Math.max(pos.lastOpenedAt, prev?.lastOpenedAt ?? 0),
+        };
+      }
+    }
+  }
+  return out;
+}
