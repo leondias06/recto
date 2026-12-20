@@ -8,12 +8,14 @@ interface RectoDB extends DBSchema {
   positions: { key: string; value: ReadingPosition };
   meta: { key: string; value: unknown };
   annotations: { key: string; value: Annotation; indexes: { bookId: string } };
+  /** Saved AI results (summaries, flashcards), so nothing is worked out twice. */
+  ai: { key: string; value: { key: string; value: unknown; at: number } };
 }
 
 let dbPromise: Promise<IDBPDatabase<RectoDB>> | null = null;
 
 export function db(): Promise<IDBPDatabase<RectoDB>> {
-  dbPromise ??= openDB<RectoDB>('recto', 2, {
+  dbPromise ??= openDB<RectoDB>('recto', 3, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) {
         d.createObjectStore('books', { keyPath: 'id' });
@@ -25,6 +27,7 @@ export function db(): Promise<IDBPDatabase<RectoDB>> {
         const s = d.createObjectStore('annotations', { keyPath: 'id' });
         s.createIndex('bookId', 'bookId');
       }
+      if (oldVersion < 3) d.createObjectStore('ai', { keyPath: 'key' });
     },
   });
   return dbPromise;
@@ -70,6 +73,14 @@ export async function deleteBook(id: string) {
     ...notes.map((k) => tx.objectStore('annotations').delete(k)),
   ]);
   await tx.done;
+}
+
+export async function getAi<T>(key: string): Promise<T | undefined> {
+  return (await (await db()).get('ai', key))?.value as T | undefined;
+}
+
+export async function setAi(key: string, value: unknown) {
+  await (await db()).put('ai', { key, value, at: Date.now() });
 }
 
 /** Highlights and favourites for one book (removed ones left out unless asked). */

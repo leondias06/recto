@@ -1,8 +1,8 @@
-# AI in Recto (Phase 3 design)
+# AI in Recto
 
 Recto's PDFs are often private work documents, so the AI is designed **private first**:
-by default nothing you read is ever sent to a server. This document is the plan the
-Phase 3 build will follow.
+by default nothing you read is ever sent to a server. This document describes how
+it is built (Stage 3).
 
 ## Principles
 
@@ -40,11 +40,10 @@ question -> embedding -> hybrid search (vector + keyword) -> top 6 chunks -> pro
 
 - **Chunking**: built from Phase 1 blocks so every chunk knows its chapter, block id and
   PDF page. Citations jump straight to the exact spot in the book view.
-- **Embeddings**: a small sentence-embedding model (for example `bge-small` or
-  `all-MiniLM-L6-v2` via Transformers.js) runs once per book in a Web Worker, in the
-  background, and is stored encrypted in IndexedDB. A 1,000-page book is roughly 2,000 chunks.
-- **Hybrid search**: vector similarity plus keyword (BM25) scores, merged, so exact terms
-  like part numbers and names are not lost.
+- **Search**: passages are ranked with BM25 (`src/ai/retrieval.ts`), built on the device in
+  milliseconds with no extra download, and very good at exact terms like part numbers and
+  names. A small embedding model can be added later for "same meaning, different words"
+  questions, merged with BM25 (hybrid search).
 - **Prompting**: a fixed system prompt tells the model to answer only from the given
   passages and to cite pages. Passages are numbered; the model cites numbers, which Recto
   maps back to pages.
@@ -57,12 +56,12 @@ question -> embedding -> hybrid search (vector + keyword) -> top 6 chunks -> pro
 
 | Option | Where it runs | Notes |
 | --- | --- | --- |
-| Default: a ~3B instruct model (4-bit) | Browser, WebGPU | One-time download (~2 GB), cached. Works offline. |
-| Light: a ~1B model | Browser, WebGPU | For laptops with less memory. Faster, simpler answers. |
-| Cloud (opt-in, public books only) | Provider API, free tier | Better on very long or tricky questions. Never default. |
+| Standard: Qwen2.5 3B Instruct (4-bit) | Browser, WebGPU (WebLLM) | One-time download (~2 GB), cached. Works offline. |
+| Light: Llama 3.2 1B Instruct (4-bit) | Browser, WebGPU (WebLLM) | For laptops with less memory. Faster, simpler answers. |
+| Cloud (opt-in, public books only) | Provider API, free tier | Not built yet. Never the default. |
 
-The exact models are chosen at build time after testing quality and speed on Leon's
-laptop, since browser models improve quickly.
+Recto picks the f16 build of each model when the graphics chip supports it, and the f32
+build otherwise. The model runs in a Web Worker so reading stays smooth while it thinks.
 
 ## Privacy and sync
 

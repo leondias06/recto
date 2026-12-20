@@ -17,6 +17,8 @@ import { addMinutes, type Prefs } from '../prefs';
 import { getBook, getFile, getPosition, listAnnotations, saveAnnotation, saveBook, savePosition } from '../store/db';
 import { syncIfReady } from '../sync/service';
 import { Icon } from './icons';
+import { AiPanel, startExplain, type AiItem } from './AiPanel';
+import { RecapButton } from './Recap';
 import { favouriteId, HighlightEditor, kindOf, newId, NotebookPanel, readSelection, SearchPanel, SelectionBar, type PageSelection } from './notes';
 import { TypePanel, WelcomeBack } from './Reader';
 
@@ -321,12 +323,14 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
   const [page, setPage] = useState(1);
   const [saved, setSaved] = useState<ReadingPosition | null>(null);
   const [welcome, setWelcome] = useState(false);
-  const [panel, setPanel] = useState<'none' | 'type' | 'contents' | 'notebook' | 'search'>('none');
+  const [panel, setPanel] = useState<'none' | 'type' | 'contents' | 'notebook' | 'search' | 'ai'>('none');
+  const [aiItems, setAiItems] = useState<AiItem[]>([]);
+  const sessionFrom = useRef(1);
   const [notes, setNotes] = useState<Annotation[]>([]);
   const [sel, setSel] = useState<PageSelection | null>(null);
   const [editing, setEditing] = useState<{ id: string; anchor: { x: number; y: number; bottom: number }; focus: boolean } | null>(null);
   const [query, setQuery] = useState('');
-  const sidePanel = panel === 'contents' || panel === 'notebook' || panel === 'search';
+  const sidePanel = panel === 'contents' || panel === 'notebook' || panel === 'search' || panel === 'ai';
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [calm, setCalm] = useState(false);
   const [jumping, setJumping] = useState(false);
@@ -369,6 +373,7 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
         })();
       setPage(Math.min(Math.max(1, start), d.numPages));
       lastPage.current = start;
+      sessionFrom.current = start;
       setSaved(pos ?? null);
       stats.current.wpm = pos?.wpm ?? DEFAULT_WPM;
       stats.current.minutes = pos?.minutesRead ?? 0;
@@ -513,6 +518,7 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
         blockId: i >= 0 ? book.blocks[i].id : '',
         offset: 0,
         page: start,
+        session: { from: sessionFrom.current, to: start },
         percent,
         updatedAt: Date.now(),
         lastOpenedAt: Date.now(),
@@ -656,6 +662,18 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
     return k;
   }, [contents, shown]);
 
+  // The chapter you're in, as a page range, for summaries and flashcards.
+  const section = useMemo(() => {
+    const tops = contents.filter((c) => c.depth === 0);
+    let k = -1;
+    tops.forEach((c, i) => {
+      if (c.page <= start) k = i;
+    });
+    if (k < 0) return tops.length ? { title: 'Opening pages', from: 1, to: Math.max(1, tops[0].page - 1) } : { title: book?.title ?? 'This book', from: 1, to: total };
+    const next = tops.slice(k + 1).find((c) => c.page > tops[k].page);
+    return { title: tops[k].title, from: tops[k].page, to: next ? next.page - 1 : total };
+  }, [contents, start, total, book]);
+
   // Reading time left, measured in words, to the next top-level contents entry and to the end.
   const timeLeft = useMemo(() => {
     if (!book || blockIndex < 0 || !book.totalWords) return null;
@@ -689,6 +707,9 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
           <b>{book.title}</b>
           {chapterTitle ? ` · ${chapterTitle}` : ''}
         </div>
+        <button className="icon-btn" aria-label="Ask AI" aria-expanded={panel === 'ai'} onClick={() => setPanel(panel === 'ai' ? 'none' : 'ai')}>
+          <Icon.sparkle />
+        </button>
         <button className="icon-btn" aria-label="Search" aria-expanded={panel === 'search'} onClick={() => setPanel(panel === 'search' ? 'none' : 'search')}>
           <Icon.search />
         </button>
@@ -841,12 +862,21 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
           }}
         />
       )}
+      {panel === 'ai' && (
+        <AiPanel book={book} range={section} notes={notes} items={aiItems} setItems={setAiItems} jump={goPage} close={() => setPanel('none')} />
+      )}
       {panel === 'search' && <SearchPanel book={book} query={query} setQuery={setQuery} close={() => setPanel('none')} jump={goPage} />}
       {sel && !editing && (
         <SelectionBar
           sel={sel}
           onPick={(k) => highlightSelection(k)}
           onNote={() => highlightSelection('key', true)}
+          onExplain={() => {
+            startExplain(book, sel.text, sel.page, setAiItems);
+            window.getSelection()?.removeAllRanges();
+            setSel(null);
+            setPanel('ai');
+          }}
           onCopy={() => {
             void navigator.clipboard?.writeText(sel.text);
             window.getSelection()?.removeAllRanges();
@@ -877,6 +907,7 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
           book={book}
           pos={saved}
           pageLabel={`Page ${saved.page ?? 1} of ${total.toLocaleString()}`}
+          extra={saved.session && book.totalWords > 0 ? <RecapButton book={book} from={saved.session.from} to={saved.session.to} /> : undefined}
           onContinue={() => setWelcome(false)}
           onChapterStart={() => {
             setWelcome(false);

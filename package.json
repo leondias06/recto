@@ -13,6 +13,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@mlc-ai/web-llm": "^0.2.89",
     "@supabase/supabase-js": "^2.120.1",
     "idb": "^8.0.4",
     "pdfjs-dist": "^6.5.438",

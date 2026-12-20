@@ -679,12 +679,14 @@ export function WelcomeBack({
   book,
   pos,
   pageLabel,
+  extra,
   onContinue,
   onChapterStart,
 }: {
   book: Book;
   pos: ReadingPosition;
   pageLabel?: string;
+  extra?: React.ReactNode;
   onContinue: () => void;
   onChapterStart: () => void;
 }) {
@@ -692,7 +694,9 @@ export function WelcomeBack({
   const w = whereabouts(book, i, pos.offset, pos.wpm);
   const s = snippetAt(book.blocks[i]?.text ?? '', pos.offset);
   const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
   return (
     <div className="scrim" role="dialog" aria-modal="true" aria-labelledby="wb-title">
       <div className="dialog welcome">
@@ -730,6 +734,7 @@ export function WelcomeBack({
           {w.chapterTitle && <b style={{ color: 'var(--ink)' }}>{w.chapterTitle} · </b>}
           {Math.round((pageLabel ? pos.percent : w.percent) * 100)}% through the book
         </p>
+        {extra}
         <div className="stack">
           <button ref={ref} className="btn primary" style={{ minHeight: 52 }} onClick={onContinue}>
             Continue reading

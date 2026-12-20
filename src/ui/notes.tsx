@@ -102,8 +102,20 @@ function placeNear(anchor: { x: number; y: number; bottom: number }, w: number, 
 }
 
 /** The little bar that appears over selected words. */
-export function SelectionBar({ sel, onPick, onNote, onCopy }: { sel: PageSelection; onPick: (k: HighlightKind) => void; onNote: () => void; onCopy: () => void }) {
-  const pos = placeNear(sel.anchor, 300, 48);
+export function SelectionBar({
+  sel,
+  onPick,
+  onNote,
+  onCopy,
+  onExplain,
+}: {
+  sel: PageSelection;
+  onPick: (k: HighlightKind) => void;
+  onNote: () => void;
+  onCopy: () => void;
+  onExplain?: () => void;
+}) {
+  const pos = placeNear(sel.anchor, onExplain ? 400 : 300, 48);
   return (
     <div className="selbar" style={pos} role="toolbar" aria-label="Highlight" onMouseDown={(e) => e.preventDefault()}>
       {KINDS.map((k) => (
@@ -115,6 +127,11 @@ export function SelectionBar({ sel, onPick, onNote, onCopy }: { sel: PageSelecti
       <button className="tool" onClick={onNote} aria-label="Highlight and add a note">
         <Icon.note /> Note
       </button>
+      {onExplain && (
+        <button className="tool" onClick={onExplain} aria-label="Explain with AI">
+          <Icon.sparkle /> Explain
+        </button>
+      )}
       <button className="tool" onClick={onCopy} aria-label="Copy">
         <Icon.copy />
       </button>
