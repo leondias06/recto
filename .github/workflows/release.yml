@@ -1,0 +1,56 @@
+name: Release
+
+# Publishes a GitHub release whenever the version in package.json changes on main.
+# The release notes are that version's section of CHANGELOG.md.
+on:
+  push:
+    branches: [main]
+    paths: [package.json, CHANGELOG.md]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.version.outputs.exists == 'false'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.version.outputs.exists == 'false'
+        name: Build
+        run: |
+          npm ci
+          npm test
+          npm run build
+          (cd dist && zip -qr "../recto-v${{ steps.version.outputs.version }}-web.zip" .)
+      - if: steps.version.outputs.exists == 'false'
+        name: Release notes from the changelog
+        run: |
+          awk -v v="${{ steps.version.outputs.version }}" '
+            $0 ~ "^## " v "( |$)" { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          printf '\n---\n\n**[Open Recto](https://leondias06.github.io/recto/)**, then click **Install app** in the top bar to install it. It works offline, and your PDFs never leave your device.\n\nThe zip is the built web app, for hosting it yourself.\n' >> notes.md
+      - if: steps.version.outputs.exists == 'false'
+        name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" \
+            --title "Recto ${{ steps.version.outputs.version }}" \
+            --notes-file notes.md \
+            --target "$GITHUB_SHA" \
+            "recto-v${{ steps.version.outputs.version }}-web.zip"

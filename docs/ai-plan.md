@@ -31,14 +31,14 @@ it is built (Stage 3).
 ## How it works
 
 ```
-PDF -> blocks (Phase 1 layout) -> chunks (~300 words, keeps headings) -> embeddings (on device)
+PDF -> blocks (layout extraction) -> chunks (~300 words, keeps headings) -> embeddings (on device)
                                                      |
 question -> embedding -> hybrid search (vector + keyword) -> top 6 chunks -> prompt -> local LLM
                                                                                     |
                                               answer with [p. 42] citations <- verify citations
 ```
 
-- **Chunking**: built from Phase 1 blocks so every chunk knows its chapter, block id and
+- **Chunking**: built from the book's text blocks so every chunk knows its chapter, block id and
   PDF page. Citations jump straight to the exact spot in the book view.
 - **Search**: passages are ranked with BM25 (`src/ai/retrieval.ts`), built on the device in
   milliseconds with no extra download, and very good at exact terms like part numbers and
