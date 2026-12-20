@@ -441,7 +441,7 @@ a {
 }
 .week .bars span {
   flex: 1;
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
   border-radius: 4px;
   min-height: 3px;
 }

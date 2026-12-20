@@ -312,7 +312,13 @@ function blockForPage(book: Book, page: number) {
     if (book.blocks[mid].page < page) lo = mid + 1;
     else hi = mid;
   }
-  return book.blocks[lo].page >= page ? lo : book.blocks.length - 1;
+  if (book.blocks[lo].page < page) return book.blocks.length - 1;
+  // If a chapter begins on this page, point at its heading, so a small label above the
+  // heading ("CHAPTER 1") doesn't make the page look like part of the previous chapter.
+  for (let j = lo; j < book.blocks.length && book.blocks[j].page === book.blocks[lo].page; j++) {
+    if (book.chapters.some((c) => c.start === j)) return j;
+  }
+  return lo;
 }
 
 // ---------- The reader ----------
