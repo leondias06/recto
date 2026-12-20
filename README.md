@@ -43,6 +43,14 @@ Long PDFs are hard to read on a screen. Tiny print, two columns, sideways pages 
 - Everything is stored on your device. Optional sync between devices is **end-to-end encrypted** with your passphrase (AES-256-GCM): the server only ever sees scrambled files
 - **Installable app** that opens and works offline, and on Windows can open PDFs straight from File Explorer (Open with > Recto)
 
+## Install it
+
+1. Open https://leondias06.github.io/recto/ in Chrome or Edge.
+2. Click **Install app** in the top bar (or the install icon in the address bar).
+3. Recto opens in its own window, gets a Start menu entry, and works without internet.
+
+See the [changelog](CHANGELOG.md) for what is in each release.
+
 ## Keyboard
 
 | Key | Does |
