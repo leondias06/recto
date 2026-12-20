@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Book, ReadingPosition } from '../book/types';
+import type { Annotation, Book, ReadingPosition } from '../book/types';
 import { syncNow, type LocalStore } from './engine';
 import { emptyState, mergeState } from './merge';
 import { MemoryProvider } from './provider';
@@ -67,7 +67,13 @@ describe('mergeState', () => {
   });
 });
 
-function memoryStore(): LocalStore & { books: Map<string, Book>; files: Map<string, ArrayBuffer>; positions: Map<string, ReadingPosition> } {
+function memoryStore(): LocalStore & {
+  books: Map<string, Book>;
+  files: Map<string, ArrayBuffer>;
+  positions: Map<string, ReadingPosition>;
+  notes: Map<string, Annotation>;
+} {
+  const notes = new Map<string, Annotation>();
   const books = new Map<string, Book>();
   const files = new Map<string, ArrayBuffer>();
   const positions = new Map<string, ReadingPosition>();
@@ -75,6 +81,7 @@ function memoryStore(): LocalStore & { books: Map<string, Book>; files: Map<stri
     books,
     files,
     positions,
+    notes,
     listBooks: async () => [...books.values()],
     saveBook: async (b, bytes) => {
       books.set(b.id, b);
@@ -90,6 +97,8 @@ function memoryStore(): LocalStore & { books: Map<string, Book>; files: Map<stri
     listPositions: async () => [...positions.values()],
     savePosition: async (p) => void positions.set(p.bookId, p),
     getDeleted: async () => ({}),
+    listAnnotations: async () => [...notes.values()],
+    saveAnnotation: async (a) => void notes.set(a.id, a),
   };
 }
 
@@ -136,4 +145,45 @@ describe('syncNow', () => {
     await syncNow(laptop, server, vault, header);
     expect(laptop.positions.get('abc')?.updatedAt).toBe(200);
   });
+
+  it('syncs highlights and notes, encrypted, and syncs their removal', async () => {
+    const server = new MemoryProvider();
+    const { vault, header } = await Vault.create('correct horse battery', 1000);
+    const laptop = memoryStore();
+    const phone = memoryStore();
+    await laptop.saveBook(sampleBook('abc'), new Uint8Array([1]).buffer);
+    await laptop.saveAnnotation(note('h1', 10, { text: 'Quarterly loss', note: 'Ask finance' }));
+    await syncNow(laptop, server, vault, header);
+    for (const bytes of server.files.values()) expect(new TextDecoder().decode(bytes)).not.toContain('Quarterly');
+
+    await syncNow(phone, server, vault, header);
+    expect(phone.notes.get('h1')?.note).toBe('Ask finance');
+
+    // Remove it on the phone; the laptop loses it too.
+    await phone.saveAnnotation({ ...phone.notes.get('h1')!, deleted: true, updatedAt: 20 });
+    await syncNow(phone, server, vault, header);
+    await syncNow(laptop, server, vault, header);
+    expect(laptop.notes.get('h1')?.deleted).toBe(true);
+  });
 });
+
+describe('merging highlights', () => {
+  it('keeps the newest edit of each highlight', () => {
+    const books = { abc: { addedAt: 1, hasFile: true } };
+    const a = { ...emptyState(), books, annotations: { h1: note('h1', 10, { note: 'old' }) } };
+    const b = { ...emptyState(), books, annotations: { h1: note('h1', 30, { note: 'new' }), h2: note('h2', 5) } };
+    const m = mergeState(a, b);
+    expect(m.annotations!.h1.note).toBe('new');
+    expect(m.annotations!.h2).toBeDefined();
+  });
+
+  it('drops highlights of deleted books and reads old states without highlights', () => {
+    const a = { ...emptyState(), deleted: { abc: 50 }, annotations: { h1: note('h1', 10) } };
+    const old = { version: 1 as const, books: {}, positions: {}, deleted: {} };
+    expect(mergeState(a, old).annotations).toEqual({});
+  });
+});
+
+function note(id: string, updatedAt: number, extra: Partial<Annotation> = {}): Annotation {
+  return { id, bookId: 'abc', type: 'highlight', page: 1, kind: 'key', text: 'x', rects: [[0, 0, 0.1, 0.1]], createdAt: 1, updatedAt, ...extra };
+}

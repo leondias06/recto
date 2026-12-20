@@ -1,4 +1,4 @@
-import type { ReadingPosition } from '../book/types';
+import type { Annotation, ReadingPosition } from '../book/types';
 
 /** The small encrypted file that tells each device what the others have done. */
 export interface SyncState {
@@ -7,9 +7,11 @@ export interface SyncState {
   positions: Record<string, ReadingPosition>;
   /** Books removed on some device, with when, so they are not brought back. */
   deleted: Record<string, number>;
+  /** Highlights, notes and favourites, by id. Removed ones stay as markers so removals sync. */
+  annotations?: Record<string, Annotation>;
 }
 
-export const emptyState = (): SyncState => ({ version: 1, books: {}, positions: {}, deleted: {} });
+export const emptyState = (): SyncState => ({ version: 1, books: {}, positions: {}, deleted: {}, annotations: {} });
 
 /** Combine two devices' states. Newest reading position wins; a delete wins over an older add. */
 export function mergeState(a: SyncState, b: SyncState): SyncState {
@@ -36,6 +38,15 @@ export function mergeState(a: SyncState, b: SyncState): SyncState {
           lastOpenedAt: Math.max(pos.lastOpenedAt, prev?.lastOpenedAt ?? 0),
         };
       }
+    }
+  }
+  // Highlights and notes: the most recent edit of each one wins, removals included.
+  out.annotations = {};
+  for (const s of [a, b]) {
+    for (const [id, note] of Object.entries(s.annotations ?? {})) {
+      if (!out.books[note.bookId]) continue;
+      const prev = out.annotations[id];
+      if (!prev || note.updatedAt > prev.updatedAt) out.annotations[id] = note;
     }
   }
   return out;

@@ -3,12 +3,13 @@
  *
  * Remote layout (all inside your private folder):
  *   vault.json        salt + passphrase check (no secrets)
- *   state.bin         encrypted: which books exist, reading positions, deletions
+ *   state.bin         encrypted: which books exist, reading positions, deletions,
+ *                     highlights, notes and favourite pages
  *   b-<name>.bin      encrypted converted book (text, chapters)
  *   f-<name>.bin      encrypted original PDF, when under the provider's size limit
  * <name> is a salted hash of the book id, so file names don't reveal which PDF it is.
  */
-import type { Book, ReadingPosition } from '../book/types';
+import type { Annotation, Book, ReadingPosition } from '../book/types';
 import { sha256Hex } from '../book/hash';
 import { emptyState, mergeState, type SyncState } from './merge';
 import type { SyncProvider } from './provider';
@@ -23,6 +24,8 @@ export interface LocalStore {
   listPositions(): Promise<ReadingPosition[]>;
   savePosition(p: ReadingPosition): Promise<void>;
   getDeleted(): Promise<Record<string, number>>;
+  listAnnotations(): Promise<Annotation[]>;
+  saveAnnotation(a: Annotation): Promise<void>;
 }
 
 export interface SyncReport {
@@ -48,6 +51,7 @@ export async function syncNow(local: LocalStore, remote: SyncProvider, vault: Va
   localState.deleted = await local.getDeleted();
   for (const b of books) localState.books[b.id] = { addedAt: b.createdAt, hasFile: await local.hasFile(b.id) };
   for (const p of await local.listPositions()) localState.positions[p.bookId] = p;
+  for (const a of await local.listAnnotations()) localState.annotations![a.id] = a;
 
   const merged = mergeState(localState, remoteState);
   const localIds = new Set(books.map((b) => b.id));
@@ -102,6 +106,12 @@ export async function syncNow(local: LocalStore, remote: SyncProvider, vault: Va
   for (const p of Object.values(merged.positions)) {
     const mine = localState.positions[p.bookId];
     if (!mine || mine.updatedAt < p.updatedAt) await local.savePosition(p);
+  }
+
+  // Newest highlights, notes and favourites everywhere.
+  for (const a of Object.values(merged.annotations ?? {})) {
+    const mine = localState.annotations![a.id];
+    if (!mine || mine.updatedAt < a.updatedAt) await local.saveAnnotation(a);
   }
 
   await remote.put('state.bin', await vault.encryptJson(merged));

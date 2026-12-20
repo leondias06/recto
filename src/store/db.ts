@@ -1,23 +1,30 @@
 /** Local, offline-first storage in IndexedDB. Sync is layered on top of this. */
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Book, ReadingPosition } from '../book/types';
+import type { Annotation, Book, ReadingPosition } from '../book/types';
 
 interface RectoDB extends DBSchema {
   books: { key: string; value: Book };
   files: { key: string; value: { id: string; bytes: ArrayBuffer } };
   positions: { key: string; value: ReadingPosition };
   meta: { key: string; value: unknown };
+  annotations: { key: string; value: Annotation; indexes: { bookId: string } };
 }
 
 let dbPromise: Promise<IDBPDatabase<RectoDB>> | null = null;
 
 export function db(): Promise<IDBPDatabase<RectoDB>> {
-  dbPromise ??= openDB<RectoDB>('recto', 1, {
-    upgrade(d) {
-      d.createObjectStore('books', { keyPath: 'id' });
-      d.createObjectStore('files', { keyPath: 'id' });
-      d.createObjectStore('positions', { keyPath: 'bookId' });
-      d.createObjectStore('meta');
+  dbPromise ??= openDB<RectoDB>('recto', 2, {
+    upgrade(d, oldVersion) {
+      if (oldVersion < 1) {
+        d.createObjectStore('books', { keyPath: 'id' });
+        d.createObjectStore('files', { keyPath: 'id' });
+        d.createObjectStore('positions', { keyPath: 'bookId' });
+        d.createObjectStore('meta');
+      }
+      if (oldVersion < 2) {
+        const s = d.createObjectStore('annotations', { keyPath: 'id' });
+        s.createIndex('bookId', 'bookId');
+      }
     },
   });
   return dbPromise;
@@ -54,9 +61,29 @@ export async function listBooks(): Promise<Book[]> {
 
 export async function deleteBook(id: string) {
   const d = await db();
-  const tx = d.transaction(['books', 'files', 'positions'], 'readwrite');
-  await Promise.all([tx.objectStore('books').delete(id), tx.objectStore('files').delete(id), tx.objectStore('positions').delete(id)]);
+  const tx = d.transaction(['books', 'files', 'positions', 'annotations'], 'readwrite');
+  const notes = await tx.objectStore('annotations').index('bookId').getAllKeys(id);
+  await Promise.all([
+    tx.objectStore('books').delete(id),
+    tx.objectStore('files').delete(id),
+    tx.objectStore('positions').delete(id),
+    ...notes.map((k) => tx.objectStore('annotations').delete(k)),
+  ]);
   await tx.done;
+}
+
+/** Highlights and favourites for one book (removed ones left out unless asked). */
+export async function listAnnotations(bookId: string, includeDeleted = false): Promise<Annotation[]> {
+  const all = await (await db()).getAllFromIndex('annotations', 'bookId', bookId);
+  return includeDeleted ? all : all.filter((a) => !a.deleted);
+}
+
+export async function listAllAnnotations(): Promise<Annotation[]> {
+  return (await db()).getAll('annotations');
+}
+
+export async function saveAnnotation(a: Annotation) {
+  await (await db()).put('annotations', a);
 }
 
 export async function getPosition(bookId: string): Promise<ReadingPosition | undefined> {

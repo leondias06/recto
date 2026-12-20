@@ -12,11 +12,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { destPage, openPdf, pdfjs, readFullOutline, renderCover, type OutlineItem } from '../book/pdf';
 import { formatMinutes, updateWpm, whereabouts, wordsBefore, DEFAULT_WPM } from '../book/progress';
-import type { Book, ReadingPosition } from '../book/types';
+import type { Annotation, Book, HighlightKind, ReadingPosition } from '../book/types';
 import { addMinutes, type Prefs } from '../prefs';
-import { getBook, getFile, getPosition, saveBook, savePosition } from '../store/db';
+import { getBook, getFile, getPosition, listAnnotations, saveAnnotation, saveBook, savePosition } from '../store/db';
 import { syncIfReady } from '../sync/service';
 import { Icon } from './icons';
+import { favouriteId, HighlightEditor, kindOf, newId, NotebookPanel, readSelection, SearchPanel, SelectionBar, type PageSelection } from './notes';
 import { TypePanel, WelcomeBack } from './Reader';
 
 type Doc = pdfjs.PDFDocumentProxy;
@@ -69,6 +70,39 @@ async function fitScale(doc: Doc, n: number, slotW: number, slotH: number) {
   return Math.min(slotW / base.width, slotH / base.height);
 }
 
+// Search matches are painted with the CSS Highlight API, gathered from every page on screen.
+const searchRanges = new Map<string, Range[]>();
+function paintSearch() {
+  const hl = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
+  const H = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+  if (!hl || !H) return;
+  const all = [...searchRanges.values()].flat();
+  if (all.length) hl.set('recto-search', new H(...all));
+  else hl.delete('recto-search');
+}
+function markSearch(key: string, layer: HTMLElement | null, query: string) {
+  searchRanges.delete(key);
+  const q = query.trim().toLowerCase();
+  if (layer && q.length >= 2) {
+    const ranges: Range[] = [];
+    for (const span of layer.querySelectorAll('span')) {
+      const node = span.firstChild;
+      if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+      const text = (node as Text).data.toLowerCase();
+      let i = text.indexOf(q);
+      while (i >= 0) {
+        const r = document.createRange();
+        r.setStart(node, i);
+        r.setEnd(node, i + q.length);
+        ranges.push(r);
+        i = text.indexOf(q, i + q.length);
+      }
+    }
+    if (ranges.length) searchRanges.set(key, ranges);
+  }
+  paintSearch();
+}
+
 interface Link {
   left: number;
   top: number;
@@ -86,6 +120,10 @@ function PdfPage({
   slotH,
   side,
   goPage,
+  highlights,
+  favourite,
+  toggleFavourite,
+  search,
 }: {
   bookId: string;
   doc: Doc;
@@ -94,11 +132,16 @@ function PdfPage({
   slotH: number;
   side: 'left' | 'right' | 'single';
   goPage: (p: number) => void;
+  highlights: Annotation[];
+  favourite: boolean;
+  toggleFavourite: () => void;
+  search: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [links, setLinks] = useState<Link[]>([]);
+  const [textReady, setTextReady] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -124,6 +167,7 @@ function PdfPage({
         tl.style.setProperty('--scale-round-y', '1px');
         textLayer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: tl, viewport });
         await textLayer.render().catch(() => undefined);
+        if (alive) setTextReady((x) => x + 1);
       }
 
       // Links inside the PDF.
@@ -148,6 +192,12 @@ function PdfPage({
     };
   }, [bookId, doc, n, slotW, slotH]);
 
+  // Paint search matches once the page's text is in place.
+  useEffect(() => {
+    markSearch(side, textRef.current, search);
+  }, [side, search, textReady, n]);
+  useEffect(() => () => markSearch(side, null, ''), [side]);
+
   return (
     <div
       ref={host}
@@ -156,7 +206,42 @@ function PdfPage({
       data-page={n}
       aria-label={`Page ${n}`}
     >
+      <div className="hl-layer" aria-hidden="true">
+        {highlights.flatMap((h) =>
+          (h.rects ?? []).map((r, i) => (
+            <div
+              key={`${h.id}-${i}`}
+              className="hl"
+              style={{ left: `${r[0] * 100}%`, top: `${r[1] * 100}%`, width: `${r[2] * 100}%`, height: `${r[3] * 100}%`, background: kindOf(h.kind).color }}
+            />
+          )),
+        )}
+        {highlights
+          .filter((h) => h.note && h.rects?.length)
+          .map((h) => {
+            const last = h.rects![h.rects!.length - 1];
+            return (
+              <div
+                key={`${h.id}-note`}
+                className="hl-note"
+                style={{ left: `${(last[0] + last[2]) * 100}%`, top: `${(last[1] + last[3] / 2) * 100}%`, background: kindOf(h.kind).ink }}
+              />
+            );
+          })}
+      </div>
       <div ref={textRef} className="textLayer" />
+      <button
+        className={`fav-ribbon ${favourite ? 'on' : ''}`}
+        aria-pressed={favourite}
+        aria-label={favourite ? `Remove page ${n} from favourites` : `Add page ${n} to favourites`}
+        title={favourite ? 'Favourite page' : 'Add to favourites'}
+        onClick={(e) => {
+          e.stopPropagation();
+          toggleFavourite();
+        }}
+      >
+        <Icon.ribbon />
+      </button>
       {links.map((l, i) =>
         l.url ? (
           <a key={i} className="plink" href={l.url} target="_blank" rel="noopener noreferrer" style={{ left: l.left, top: l.top, width: l.width, height: l.height }} aria-label={`Open ${l.url}`} />
@@ -186,10 +271,13 @@ interface View {
   slotH: number;
 }
 
-function computeView(prefs: Prefs, aspect: number): View {
+/** Width of a side panel that sits beside the pages (rather than over them) on wide screens. */
+export const DOCK_W = 400;
+
+function computeView(prefs: Prefs, aspect: number, dock = 0): View {
   const narrow = window.innerWidth < 700;
   const availH = Math.max(240, window.innerHeight - 64 - (narrow ? 92 : 72) - 12);
-  const availW = Math.max(240, window.innerWidth - (narrow ? 16 : 120));
+  const availW = Math.max(240, window.innerWidth - dock - (narrow ? 16 : 120));
   const pageWAtFullHeight = availH * aspect;
   const twoFit = availW >= pageWAtFullHeight * 2 * 0.8;
   const spread = prefs.pageMode === 'spread' || (prefs.pageMode === 'auto' && !narrow && window.innerWidth >= 900 && twoFit);
@@ -233,7 +321,12 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
   const [page, setPage] = useState(1);
   const [saved, setSaved] = useState<ReadingPosition | null>(null);
   const [welcome, setWelcome] = useState(false);
-  const [panel, setPanel] = useState<'none' | 'type' | 'contents'>('none');
+  const [panel, setPanel] = useState<'none' | 'type' | 'contents' | 'notebook' | 'search'>('none');
+  const [notes, setNotes] = useState<Annotation[]>([]);
+  const [sel, setSel] = useState<PageSelection | null>(null);
+  const [editing, setEditing] = useState<{ id: string; anchor: { x: number; y: number; bottom: number }; focus: boolean } | null>(null);
+  const [query, setQuery] = useState('');
+  const sidePanel = panel === 'contents' || panel === 'notebook' || panel === 'search';
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [calm, setCalm] = useState(false);
   const [jumping, setJumping] = useState(false);
@@ -280,6 +373,7 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
       stats.current.wpm = pos?.wpm ?? DEFAULT_WPM;
       stats.current.minutes = pos?.minutesRead ?? 0;
       if (pos && Date.now() - pos.lastOpenedAt > 10 * 60_000 && (pos.page ?? 1) > 1) setWelcome(true);
+      setNotes(await listAnnotations(bookId));
       setDoc(d);
       void readFullOutline(d).then((o) => alive && setOutline(o));
       // Books added before covers existed get one now.
@@ -296,14 +390,50 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
 
   // Fit the pages to the window.
   useEffect(() => {
-    const onResize = () => setView(computeView(prefs, aspect));
+    const onResize = () => setView(computeView(prefs, aspect, sidePanel && window.innerWidth >= 1100 ? DOCK_W : 0));
     onResize();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [prefs, aspect]);
+  }, [prefs, aspect, sidePanel]);
 
   const start = spreadStart(page, view.spread);
   const shown = spreadPages(start, view.spread, total);
+
+  // A new page clears any half-made highlight.
+  useEffect(() => {
+    setSel(null);
+    setEditing(null);
+  }, [start]);
+
+  // Show the highlight bar when words are selected; hide it when the selection goes.
+  // On touch screens there is no mouse-up, so pick up a long-press selection once it settles.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let pressing = false;
+    const onDown = (e: PointerEvent) => (pressing = e.pointerType === 'mouse');
+    const onUp = () => (pressing = false);
+    const onChange = () => {
+      clearTimeout(t);
+      if (window.getSelection()?.isCollapsed) {
+        setSel(null);
+        return;
+      }
+      t = setTimeout(() => {
+        if (pressing) return;
+        const s = readSelection();
+        if (s) setSel(s);
+      }, 400);
+    };
+    document.addEventListener('selectionchange', onChange);
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('selectionchange', onChange);
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, []);
 
   const goPage = useCallback(
     (p: number) => {
@@ -311,6 +441,34 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
     },
     [total],
   );
+
+  // ----- Highlights, notes and favourites -----
+  const putNote = useCallback((n: Annotation) => {
+    void saveAnnotation(n);
+    setNotes((cur) => {
+      const rest = cur.filter((x) => x.id !== n.id);
+      return n.deleted ? rest : [...rest, n];
+    });
+  }, []);
+
+  const highlightSelection = (kind: HighlightKind, withNote = false) => {
+    if (!sel || !book) return;
+    const now = Date.now();
+    const n: Annotation = { id: newId(), bookId: book.id, type: 'highlight', page: sel.page, kind, text: sel.text, rects: sel.rects, createdAt: now, updatedAt: now };
+    putNote(n);
+    window.getSelection()?.removeAllRanges();
+    if (withNote) setEditing({ id: n.id, anchor: sel.anchor, focus: true });
+    setSel(null);
+  };
+
+  const toggleFavourite = (p: number) => {
+    if (!book) return;
+    const id = favouriteId(book.id, p);
+    const existing = notes.find((x) => x.id === id);
+    const now = Date.now();
+    if (existing) putNote({ ...existing, deleted: true, updatedAt: now });
+    else putNote({ id, bookId: book.id, type: 'favourite', page: p, createdAt: now, updatedAt: now });
+  };
 
   const turn = useCallback(
     (dir: 1 | -1) => {
@@ -395,7 +553,12 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
   // Keyboard: arrows, Page Up/Down, space, Home/End.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (welcome || (e.target as HTMLElement)?.closest?.('input, select, textarea')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setPanel('search');
+        return;
+      }
+      if (welcome || editing || (e.target as HTMLElement)?.closest?.('input, select, textarea')) return;
       if (['ArrowRight', 'PageDown', ' ', 'ArrowDown'].includes(e.key)) {
         e.preventDefault();
         turn(1);
@@ -411,12 +574,12 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [turn, goPage, panel, close, welcome, total]);
+  }, [turn, goPage, panel, close, welcome, total, editing]);
 
   // Trackpad and mouse wheel turn pages, one turn per gesture.
   const wheel = useRef({ acc: 0, lock: 0 });
   const onWheel = (e: React.WheelEvent) => {
-    if (e.ctrlKey || panel !== 'none') return;
+    if (e.ctrlKey || (panel !== 'none' && panel !== 'search') || editing) return;
     const now = Date.now();
     if (now < wheel.current.lock) return;
     wheel.current.acc += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
@@ -428,10 +591,32 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
 
   // Click the left third to go back, the right third to go forward, the middle to show the controls.
   const down = useRef({ x: 0, y: 0 });
+  const onPageUp = () => {
+    // Let the browser finish the selection first.
+    setTimeout(() => {
+      const s = readSelection();
+      if (s) setSel(s);
+    }, 0);
+  };
   const onPageClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('.plink')) return;
+    if ((e.target as HTMLElement).closest('.plink, .fav-ribbon')) return;
     if (Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y) > 6) return;
     if (!window.getSelection()?.isCollapsed) return;
+    // Clicked on a highlight: open it.
+    const pageEl = (e.target as HTMLElement).closest<HTMLElement>('.ppage');
+    if (pageEl) {
+      const box = pageEl.getBoundingClientRect();
+      const px = (e.clientX - box.left) / box.width;
+      const py = (e.clientY - box.top) / box.height;
+      const p = Number(pageEl.dataset.page);
+      const hit = notes.find(
+        (n) => n.type === 'highlight' && n.page === p && n.rects?.some(([x, y, w, h]) => px >= x && px <= x + w && py >= y - 0.002 && py <= y + h + 0.002),
+      );
+      if (hit) {
+        setEditing({ id: hit.id, anchor: { x: e.clientX, y: e.clientY - 12, bottom: e.clientY + 12 }, focus: false });
+        return;
+      }
+    }
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     if (x < 1 / 3) turn(-1);
@@ -492,7 +677,7 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
   const pagesLabel = shown.length === 2 ? `Pages ${shown[0]}–${shown[1]}` : `Page ${shown[0]}`;
 
   return (
-    <div className={`reader original ${calm && panel === 'none' && !jumping ? 'calm' : ''} ${prefs.theme === 'night' && prefs.darkPages ? 'dark-pages' : ''}`}>
+    <div className={`reader original ${sidePanel ? 'docked' : ''} ${calm && panel === 'none' && !jumping ? 'calm' : ''} ${prefs.theme === 'night' && prefs.darkPages ? 'dark-pages' : ''}`}>
       <header className="reader-top">
         <button className="icon-btn" aria-label="Back to library" onClick={close}>
           <Icon.back />
@@ -504,6 +689,13 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
           <b>{book.title}</b>
           {chapterTitle ? ` · ${chapterTitle}` : ''}
         </div>
+        <button className="icon-btn" aria-label="Search" aria-expanded={panel === 'search'} onClick={() => setPanel(panel === 'search' ? 'none' : 'search')}>
+          <Icon.search />
+        </button>
+        <button className="icon-btn" aria-label="Notebook" aria-expanded={panel === 'notebook'} onClick={() => setPanel(panel === 'notebook' ? 'none' : 'notebook')}>
+          <Icon.notebook />
+          {notes.length > 0 && <span className="badge-count">{notes.length}</span>}
+        </button>
         <button
           className="icon-btn"
           aria-label="View and theme"
@@ -522,7 +714,7 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
         </button>
       </header>
 
-      <main className="stage" aria-label="Book pages" onWheel={onWheel}>
+      <main className="stage" aria-label="Book pages" onWheel={onWheel} style={sidePanel && window.innerWidth >= 1100 ? { marginLeft: DOCK_W } : undefined}>
         {failed ? (
           <div className="empty" style={{ maxWidth: 420, textAlign: 'center' }}>
             <h2>This PDF isn’t on this device yet</h2>
@@ -540,15 +732,16 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
               <div
                 className={`pbook ${shown.length === 2 ? 'spread' : 'one'}`}
                 onMouseDown={(e) => (down.current = { x: e.clientX, y: e.clientY })}
+                onMouseUp={onPageUp}
                 onClick={onPageClick}
               >
                 {shown.length === 2 ? (
                   <>
-                    <PdfPage key="left" bookId={book.id} doc={doc} n={shown[0]} slotW={view.slotW} slotH={view.slotH} side="left" goPage={goPage} />
-                    <PdfPage key="right" bookId={book.id} doc={doc} n={shown[1]} slotW={view.slotW} slotH={view.slotH} side="right" goPage={goPage} />
+                    <PdfPage key="left" bookId={book.id} doc={doc} n={shown[0]} slotW={view.slotW} slotH={view.slotH} side="left" goPage={goPage} highlights={notes.filter((x) => x.type === 'highlight' && x.page === shown[0])} favourite={notes.some((x) => x.type === 'favourite' && x.page === shown[0])} toggleFavourite={() => toggleFavourite(shown[0])} search={panel === 'search' ? query : ''} />
+                    <PdfPage key="right" bookId={book.id} doc={doc} n={shown[1]} slotW={view.slotW} slotH={view.slotH} side="right" goPage={goPage} highlights={notes.filter((x) => x.type === 'highlight' && x.page === shown[1])} favourite={notes.some((x) => x.type === 'favourite' && x.page === shown[1])} toggleFavourite={() => toggleFavourite(shown[1])} search={panel === 'search' ? query : ''} />
                   </>
                 ) : (
-                  <PdfPage key="single" bookId={book.id} doc={doc} n={shown[0]} slotW={view.slotW} slotH={view.slotH} side="single" goPage={goPage} />
+                  <PdfPage key="single" bookId={book.id} doc={doc} n={shown[0]} slotW={view.slotW} slotH={view.slotH} side="single" goPage={goPage} highlights={notes.filter((x) => x.type === 'highlight' && x.page === shown[0])} favourite={notes.some((x) => x.type === 'favourite' && x.page === shown[0])} toggleFavourite={() => toggleFavourite(shown[0])} search={panel === 'search' ? query : ''} />
                 )}
               </div>
               <button className="side-turn next" aria-label="Next page" onClick={() => turn(1)} disabled={shown[shown.length - 1] >= total}>
@@ -631,6 +824,54 @@ export function PageReader({ bookId, prefs, setPrefs, close }: { bookId: string;
           <small style={{ color: 'var(--muted)' }}>{total.toLocaleString()} pages</small>
         </aside>
       )}
+      {panel === 'notebook' && (
+        <NotebookPanel
+          book={book}
+          notes={notes}
+          contents={contents}
+          close={() => setPanel('none')}
+          jump={(p) => {
+            setPanel('none');
+            goPage(p);
+          }}
+          edit={(n) => {
+            setPanel('none');
+            goPage(n.page);
+            setTimeout(() => setEditing({ id: n.id, anchor: { x: window.innerWidth / 2, y: window.innerHeight / 2 - 100, bottom: window.innerHeight / 2 }, focus: true }), 60);
+          }}
+        />
+      )}
+      {panel === 'search' && <SearchPanel book={book} query={query} setQuery={setQuery} close={() => setPanel('none')} jump={goPage} />}
+      {sel && !editing && (
+        <SelectionBar
+          sel={sel}
+          onPick={(k) => highlightSelection(k)}
+          onNote={() => highlightSelection('key', true)}
+          onCopy={() => {
+            void navigator.clipboard?.writeText(sel.text);
+            window.getSelection()?.removeAllRanges();
+            setSel(null);
+          }}
+        />
+      )}
+      {editing &&
+        (() => {
+          const n = notes.find((x) => x.id === editing.id);
+          return n ? (
+            <HighlightEditor
+              key={n.id}
+              note={n}
+              anchor={editing.anchor}
+              autoFocus={editing.focus}
+              onChange={putNote}
+              onDelete={() => {
+                putNote({ ...n, deleted: true, updatedAt: Date.now() });
+                setEditing(null);
+              }}
+              onClose={() => setEditing(null)}
+            />
+          ) : null;
+        })()}
       {welcome && saved && (
         <WelcomeBack
           book={book}
