@@ -4,7 +4,9 @@
 
 Recto turns long, messy PDFs (textbooks, reports, manuals, papers) into clean, book-style pages that always remember exactly where you left off.
 
-> Status: in design. Phase 1 (the book view) is next.
+> Status: Phase 1 (the book view, saved place and encrypted sync) is built. Phase 2 (reading tools) is next.
+
+![CI](https://github.com/leondias06/recto/actions/workflows/ci.yml/badge.svg)
 
 ## Why
 
@@ -30,13 +32,33 @@ Long PDFs are hard to read on a screen. Tiny print, two columns, sideways pages 
 | 3. AI study tools | Explain this, chapter summaries, session recaps, ask the book, flashcards |
 | 4. Focus and listening | Focus mode, read aloud, reading map, original page view, stats |
 
-## Tech (planned)
+## What works today
 
-Web app (TypeScript), PDF.js and Tesseract.js for reading PDFs in the browser, Supabase for sync, Cloudflare Pages for hosting, WebLLM for private on-device AI. Runs on free tiers.
+- Drop in any PDF (1,000+ pages is fine) and it becomes a book: running headers, page numbers and two-column layouts are cleaned up, paragraphs and hyphenated words are rejoined, and chapters come from the PDF outline or its headings
+- Scanned pages are read with OCR in the browser
+- Book pages with single page or two-page spreads, four themes, four fonts, adjustable size and spacing
+- Your exact place is saved (down to the word), and a Welcome back card shows where you stopped after a break
+- Daily reading goal, streak and a weekly chart
+- Optional sync between devices, **end-to-end encrypted** with your passphrase (AES-256-GCM); the server only ever sees scrambled files
+
+## Run it
+
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm test          # unit tests
+npm run build     # production build in dist/
+```
+
+To turn on sync, create a free [Supabase](https://supabase.com) project, run [`docs/supabase-setup.sql`](docs/supabase-setup.sql) in its SQL editor, then paste the project URL and anon key into Recto's Settings (or copy `.env.example` to `.env.local`).
+
+## Tech
+
+React and TypeScript (Vite), PDF.js and Tesseract.js for reading PDFs in the browser, IndexedDB for local storage, Web Crypto for encryption, Supabase Storage for sync, Cloudflare Pages for hosting. AI (Phase 3) runs on-device with WebLLM, see [`docs/ai-plan.md`](docs/ai-plan.md). Everything runs on free tiers.
 
 ## Design
 
-Plan and screen designs are described in [`docs`](docs).
+Plan, design notes and setup guides are in [`docs`](docs).
 
 ## Licence
 
