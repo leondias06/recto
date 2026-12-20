@@ -2,13 +2,11 @@
  * Reads a PDF in the browser with PDF.js and turns it into a Book.
  * Nothing is uploaded: the file never leaves the device during conversion.
  */
-import * as pdfjs from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { sha256Hex } from './hash';
+import { pdfjs, renderCover } from './pdf';
 import { layoutPages, type OutlineEntry } from './layout';
 import type { Book, PageText, TextFragment } from './types';
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export interface ConvertProgress {
   stage: 'reading' | 'ocr' | 'layout';
@@ -151,6 +149,7 @@ export async function convertPdf(file: File, onProgress?: (p: ConvertProgress) =
     const meta = await doc.getMetadata().catch(() => null);
     const info = (meta?.info ?? {}) as { Title?: string };
     const result = layoutPages(pages, outline);
+    const cover = await renderCover(doc);
 
     const book: Book = {
       id,
@@ -160,6 +159,7 @@ export async function convertPdf(file: File, onProgress?: (p: ConvertProgress) =
       ocrPages,
       createdAt: Date.now(),
       fileSize: file.size,
+      cover,
     };
     return { book, bytes };
   } finally {

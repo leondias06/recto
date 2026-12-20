@@ -10,7 +10,16 @@ const CLOTHS = [
   { bg: '#D9D2C3', ink: '#1F1B16' },
 ];
 
-export function Cover({ id, title, pages, ribbon, large }: { id: string; title: string; pages: number; ribbon?: boolean; large?: boolean }) {
+export function Cover({ id, title, pages, ribbon, large, image }: { id: string; title: string; pages: number; ribbon?: boolean; large?: boolean; image?: string }) {
+  if (image) {
+    // The book's real cover: a picture of the PDF's first page, at its true shape.
+    return (
+      <div className="cover real" style={{ width: large ? 168 : undefined, flex: large ? 'none' : undefined }} aria-hidden="true">
+        <img src={image} alt="" draggable={false} />
+        {ribbon && <div className="ribbon" />}
+      </div>
+    );
+  }
   const c = CLOTHS[parseInt(id.slice(0, 6), 16) % CLOTHS.length];
   // Shrink the title so the longest word fits on one line instead of breaking mid-word.
   const longest = Math.max(1, ...title.split(/\s+/).map((w) => w.length));

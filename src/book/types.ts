@@ -53,6 +53,8 @@ export interface Book {
   ocrPages: number;
   createdAt: number;
   fileSize: number;
+  /** A small JPEG of the PDF's first page (data URL), shown as the cover on the shelf. */
+  cover?: string;
 }
 
 export interface ReadingPosition {
@@ -60,6 +62,8 @@ export interface ReadingPosition {
   blockId: string;
   /** Character offset inside the block. */
   offset: number;
+  /** 1-based PDF page you were on in the original-pages view. */
+  page?: number;
   /** 0..1 through the whole book, by words. */
   percent: number;
   updatedAt: number;
@@ -67,4 +71,25 @@ export interface ReadingPosition {
   /** Measured reading speed in words per minute (smoothed). */
   wpm: number;
   minutesRead: number;
+}
+
+export type HighlightKind = 'key' | 'quote' | 'question' | 'remember';
+
+/** A highlight (with an optional note) or a favourite page. */
+export interface Annotation {
+  id: string;
+  bookId: string;
+  type: 'highlight' | 'favourite';
+  /** 1-based PDF page. */
+  page: number;
+  kind?: HighlightKind;
+  /** The words that were highlighted. */
+  text?: string;
+  note?: string;
+  /** Highlight boxes as fractions of the page: [left, top, width, height], top-left origin. */
+  rects?: [number, number, number, number][];
+  createdAt: number;
+  updatedAt: number;
+  /** Removed: kept as a marker so the removal syncs to other devices. */
+  deleted?: boolean;
 }

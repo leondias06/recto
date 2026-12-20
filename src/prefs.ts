@@ -1,6 +1,8 @@
 /** Reading preferences, kept on this device. */
 export type Theme = 'paper' | 'sepia' | 'night' | 'contrast';
 export type PageMode = 'auto' | 'single' | 'spread';
+/** original: the PDF's real pages, exactly as printed. reflow: the text re-set as a book. */
+export type Layout = 'original' | 'reflow';
 
 export interface Prefs {
   theme: Theme;
@@ -9,6 +11,9 @@ export interface Prefs {
   leading: number;
   pageMode: PageMode;
   dailyGoal: number;
+  layout: Layout;
+  /** In the Night theme, turn white pages dark (pictures are colour-inverted too). */
+  darkPages: boolean;
 }
 
 export const FONTS: Record<Prefs['font'], { label: string; css: string }> = {
@@ -26,7 +31,7 @@ export const THEMES: { id: Theme; label: string; page: string; ink: string }[] =
 ];
 
 const KEY = 'recto.prefs';
-export const DEFAULT_PREFS: Prefs = { theme: 'paper', font: 'literata', size: 19, leading: 1.6, pageMode: 'auto', dailyGoal: 30 };
+export const DEFAULT_PREFS: Prefs = { theme: 'paper', font: 'literata', size: 19, leading: 1.6, pageMode: 'auto', dailyGoal: 30, layout: 'original', darkPages: false };
 
 export function loadPrefs(): Prefs {
   try {

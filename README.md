@@ -28,13 +28,20 @@ Long PDFs are hard to read on a screen. Tiny print, two columns, sideways pages 
 | Phase | What ships |
 | --- | --- |
 | 1. The book | Upload and convert, book pages and themes, sync, auto-saved place, Welcome back |
-| 2. Reading tools | Highlights, notes, favourites, bookmark ribbon, search, contents, notebook export |
+| 2. Reading tools ✓ | Highlights, notes, favourites, bookmark ribbon, search, contents, notebook export |
 | 3. AI study tools | Explain this, chapter summaries, session recaps, ask the book, flashcards |
 | 4. Focus and listening | Focus mode, read aloud, reading map, original page view, stats |
 
 ## What works today
 
-- Drop in any PDF (1,000+ pages is fine) and it becomes a book: running headers, page numbers and two-column layouts are cleaned up, paragraphs and hyphenated words are rejoined, and chapters come from the PDF outline or its headings
+- **Original pages, exactly as printed**, shown as a real book: the cover on its own, then two facing pages with a soft spine, sharp at any screen density, with selectable text and working links (a clickable contents page jumps to the chapter)
+- Real covers on your shelf, taken from the PDF's first page
+- **Highlights** right on the page as Key idea, Quote, Question or Remember, with notes; selections snap to whole words
+- **Favourite pages** with a red bookmark ribbon
+- **Search** the whole book (Ctrl+F) with matches marked on the page
+- **Notebook** of every highlight, note and favourite, grouped by chapter, with Markdown export
+- Highlights, notes and favourites sync between devices, end-to-end encrypted
+- A **Text only** view as well: running headers, page numbers and two-column layouts are cleaned up, paragraphs and hyphenated words are rejoined, and chapters come from the PDF outline or its headings
 - Scanned pages are read with OCR in the browser
 - Book pages with single page or two-page spreads, four themes, four fonts, adjustable size and spacing
 - Your exact place is saved (down to the word), and a Welcome back card shows where you stopped after a break

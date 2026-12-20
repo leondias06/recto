@@ -132,6 +132,8 @@ const localStore: LocalStore = {
   listPositions: store.listPositions,
   savePosition: store.savePosition,
   getDeleted: async () => (await store.getMeta<Record<string, number>>('deleted')) ?? {},
+  listAnnotations: store.listAllAnnotations,
+  saveAnnotation: store.saveAnnotation,
 };
 
 let running: Promise<SyncReport | null> | null = null;

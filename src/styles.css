@@ -1063,3 +1063,639 @@ a {
     display: none;
   }
 }
+
+/* ---------- Original pages view ---------- */
+.reader.original .stage {
+  gap: 8px;
+  padding: 0 4px;
+}
+.pbook {
+  display: flex;
+  position: relative;
+  box-shadow: var(--page-shadow);
+  border-radius: 3px;
+  cursor: default;
+  user-select: none;
+}
+.ppage {
+  position: relative;
+  background: #fff;
+  overflow: hidden;
+  flex: none;
+}
+.ppage canvas {
+  display: block;
+}
+.pbook.one .ppage {
+  border-radius: 3px;
+}
+.ppage.left {
+  border-radius: 3px 0 0 3px;
+}
+.ppage.right {
+  border-radius: 0 3px 3px 0;
+}
+/* A soft fold where the two pages meet, like the spine of a real book. */
+.ppage .gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 36px;
+  pointer-events: none;
+  z-index: 2;
+}
+.ppage .gutter.left {
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.035) 35%, transparent);
+}
+.ppage .gutter.right {
+  left: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.13), rgba(0, 0, 0, 0.035) 35%, transparent);
+}
+.reader.dark-pages .ppage canvas {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+.reader.dark-pages .ppage {
+  background: #141414;
+}
+.plink {
+  position: absolute;
+  z-index: 3;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.plink:hover,
+.plink:focus-visible {
+  background: rgba(31, 95, 91, 0.12);
+  outline: none;
+}
+.side-turn {
+  flex: none;
+  width: 40px;
+  height: 64px;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: opacity 0.25s, background 0.15s;
+}
+.side-turn svg {
+  width: 22px;
+  height: 22px;
+}
+.side-turn.next svg {
+  transform: scaleX(-1);
+}
+.side-turn:hover:not(:disabled) {
+  background: var(--chip);
+}
+.side-turn:disabled {
+  opacity: 0 !important;
+  cursor: default;
+}
+.reader.calm .side-turn {
+  opacity: 0;
+}
+@media (max-width: 700px) {
+  .side-turn {
+    display: none;
+  }
+}
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.page-input {
+  width: 72px;
+  font: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+}
+.popover .hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+.popover .check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--soft);
+  margin-top: 10px;
+}
+.cover.real {
+  aspect-ratio: auto;
+  padding: 0;
+  background: #fff;
+  border-radius: 2px 4px 4px 2px;
+  box-shadow: 0 6px 14px rgba(60, 45, 25, 0.18), 0 1px 2px rgba(60, 45, 25, 0.2);
+}
+.cover.real img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+.cover.real::after {
+  /* a hint of a spine */
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.18), transparent);
+}
+
+/* Selectable text over the page picture (adapted from PDF.js's viewer styles). */
+.textLayer {
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 1;
+  user-select: text;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  background: rgba(31, 95, 91, 0.3);
+  color: transparent;
+}
+.textLayer br::selection {
+  background: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+
+/* ---------- Highlights, notes, favourites ---------- */
+.hl-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: multiply;
+}
+.reader.dark-pages .hl-layer {
+  mix-blend-mode: screen;
+}
+.hl {
+  position: absolute;
+  border-radius: 2px;
+}
+.hl-note {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin-left: 3px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 2px #fff;
+}
+.textLayer {
+  z-index: 2;
+}
+.fav-ribbon {
+  position: absolute;
+  top: 0;
+  right: 22px;
+  z-index: 4;
+  width: 26px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.15s;
+  display: grid;
+  place-items: start center;
+}
+.fav-ribbon svg {
+  width: 22px;
+  height: 34px;
+  margin-top: -2px;
+}
+.ppage:hover .fav-ribbon,
+.fav-ribbon:focus-visible {
+  opacity: 0.55;
+}
+.fav-ribbon.on {
+  opacity: 1 !important;
+  color: var(--ribbon);
+}
+.fav-ribbon.on svg path {
+  fill: var(--ribbon);
+  stroke: var(--ribbon);
+}
+.fav-ribbon:hover {
+  transform: translateY(2px);
+}
+.reader.calm .ppage:hover .fav-ribbon:not(.on) {
+  opacity: 0;
+}
+
+.selbar {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  background: #1f1b16;
+  color: #fbf8f1;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.selbar .dot {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.selbar .dot span {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+}
+.selbar .dot:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.selbar .sep {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.2);
+  margin: 0 4px;
+}
+.selbar .tool {
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 10px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+.selbar .tool:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.selbar svg,
+.hl-editor .btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hl-editor {
+  position: fixed;
+  z-index: 40;
+  width: 340px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.22);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hl-editor .kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hl-editor .kind {
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  color: var(--soft);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.hl-editor .kind span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.hl-editor .kind[aria-pressed='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+.hl-editor textarea {
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  padding: 8px 10px;
+  resize: vertical;
+  background: var(--page);
+  color: var(--ink);
+}
+.hl-editor small {
+  color: var(--muted);
+}
+.btn.small {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  gap: 6px;
+}
+.btn.danger {
+  color: var(--ribbon);
+}
+
+.icon-btn {
+  position: relative;
+}
+.badge-count {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.notebook .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  color: var(--soft);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+}
+.chip .count {
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+.swatch-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ribbon-dot {
+  background: var(--ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+  border-radius: 0;
+}
+.nb-list,
+.hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nb-section {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.nb-item {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 8px 6px;
+  border-radius: 10px;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+}
+.nb-item:hover {
+  background: var(--chip);
+}
+button.nb-item {
+  cursor: pointer;
+}
+.nb-bar {
+  width: 4px;
+  border-radius: 2px;
+  flex: none;
+}
+.nb-bar.ribbon-dot {
+  width: 10px;
+  height: 16px;
+}
+.nb-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+.nb-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.nb-text {
+  font-family: Literata, Georgia, serif;
+  font-size: 15px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.nb-note {
+  font-size: 13.5px;
+  color: var(--soft);
+  background: var(--chip);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-top: 2px;
+}
+.nb-edit {
+  flex: none;
+  align-self: flex-start;
+  opacity: 0.6;
+}
+.nb-edit svg {
+  width: 18px;
+  height: 18px;
+}
+.nb-empty {
+  flex: 1;
+  color: var(--soft);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  padding: 0 12px;
+  background: var(--page);
+}
+.search-box svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.search-box input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  padding: 11px 0;
+  color: var(--ink);
+}
+.hits button {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  padding: 9px 8px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.hits button:hover {
+  background: var(--chip);
+}
+.hits .n {
+  flex: none;
+  width: 46px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.hits mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+}
+::highlight(recto-search) {
+  background-color: rgba(255, 170, 0, 0.45);
+  color: transparent;
+}
+
+/* Side panels sit beside the pages on wide screens, so nothing is covered. */
+@media (min-width: 1100px) {
+  .reader.docked .panel {
+    width: 400px;
+    box-shadow: none;
+  }
+}
+.reader.original .stage {
+  transition: margin-left 0.2s ease;
+}
+@media (min-width: 1100px) {
+  .reader.original.docked .reader-foot {
+    margin-left: 400px;
+  }
+}

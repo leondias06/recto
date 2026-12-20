@@ -252,7 +252,7 @@ export function Reader({ bookId, prefs, setPrefs, close }: { bookId: string; pre
   // Save your place shortly after each turn.
   useEffect(() => {
     if (!book || !ready) return;
-    const t = setTimeout(() => {
+    {
       const blk = book.blocks[anchor.block];
       if (!blk) return;
       const now = Date.now();
@@ -266,8 +266,7 @@ export function Reader({ bookId, prefs, setPrefs, close }: { bookId: string; pre
         wpm: stats.current.wpm,
         minutesRead: Math.round(stats.current.minutes * 10) / 10,
       });
-    }, 500);
-    return () => clearTimeout(t);
+    }
   }, [anchor, book, ready]);
 
   // Sync now and then while reading, and when you leave.
@@ -535,10 +534,28 @@ export function Reader({ bookId, prefs, setPrefs, close }: { bookId: string; pre
   );
 }
 
-function TypePanel({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Prefs) => void }) {
+export function TypePanel({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Prefs) => void }) {
   const set = (patch: Partial<Prefs>) => setPrefs({ ...prefs, ...patch });
   return (
-    <div className="popover" role="dialog" aria-label="Text and theme">
+    <div className="popover" role="dialog" aria-label="View and theme">
+      <h3>View</h3>
+      <div className="seg">
+        {(
+          [
+            ['original', 'Original pages'],
+            ['reflow', 'Text only'],
+          ] as const
+        ).map(([v, l]) => (
+          <button key={v} aria-pressed={prefs.layout === v} onClick={() => set({ layout: v })}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <p className="hint">
+        {prefs.layout === 'original'
+          ? 'Every page exactly as it is in the PDF.'
+          : 'Just the words, re-set so you can change the font and size. Pictures and layout are left out.'}
+      </p>
       <h3>Theme</h3>
       <div className="swatches">
         {THEMES.map((t) => (
@@ -547,6 +564,13 @@ function TypePanel({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Prefs) => 
           </button>
         ))}
       </div>
+      {prefs.layout === 'original' && prefs.theme === 'night' && (
+        <label className="check">
+          <input type="checkbox" checked={prefs.darkPages} onChange={(e) => set({ darkPages: e.target.checked })} /> Dark pages (pictures will look inverted)
+        </label>
+      )}
+      {prefs.layout === 'reflow' && (
+        <>
       <h3>Font</h3>
       <div className="seg" style={{ flexWrap: 'wrap', borderRadius: 16 }}>
         {(Object.keys(FONTS) as Prefs['font'][]).map((f) => (
@@ -579,6 +603,8 @@ function TypePanel({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Prefs) => 
           </button>
         ))}
       </div>
+        </>
+      )}
       <h3>Pages</h3>
       <div className="seg">
         {(
@@ -649,7 +675,19 @@ function ContentsPanel({
   );
 }
 
-function WelcomeBack({ book, pos, onContinue, onChapterStart }: { book: Book; pos: ReadingPosition; onContinue: () => void; onChapterStart: () => void }) {
+export function WelcomeBack({
+  book,
+  pos,
+  pageLabel,
+  onContinue,
+  onChapterStart,
+}: {
+  book: Book;
+  pos: ReadingPosition;
+  pageLabel?: string;
+  onContinue: () => void;
+  onChapterStart: () => void;
+}) {
   const i = Math.max(0, book.blocks.findIndex((b) => b.id === pos.blockId));
   const w = whereabouts(book, i, pos.offset, pos.wpm);
   const s = snippetAt(book.blocks[i]?.text ?? '', pos.offset);
@@ -662,9 +700,17 @@ function WelcomeBack({ book, pos, onContinue, onChapterStart }: { book: Book; po
           <div className="eyebrow">Welcome back</div>
           <h2 id="wb-title">You stopped here {formatAgo(pos.lastOpenedAt)}</h2>
         </div>
-        <blockquote>
-          {s.before} <mark>{s.sentence}</mark> {s.after}
-        </blockquote>
+        {pageLabel ? (
+          s.sentence && (
+            <blockquote>
+              <mark>{s.sentence}</mark> {s.after}
+            </blockquote>
+          )
+        ) : (
+          <blockquote>
+            {s.before} <mark>{s.sentence}</mark> {s.after}
+          </blockquote>
+        )}
         <div className="stats">
           <div>
             <b>{w.chapterIndex + 1}</b>
@@ -680,7 +726,9 @@ function WelcomeBack({ book, pos, onContinue, onChapterStart }: { book: Book; po
           </div>
         </div>
         <p style={{ fontSize: 14 }}>
-          <b style={{ color: 'var(--ink)' }}>{w.chapterTitle}</b> · {Math.round(w.percent * 100)}% through the book
+          {pageLabel && <b style={{ color: 'var(--ink)' }}>{pageLabel} · </b>}
+          {w.chapterTitle && <b style={{ color: 'var(--ink)' }}>{w.chapterTitle} · </b>}
+          {Math.round((pageLabel ? pos.percent : w.percent) * 100)}% through the book
         </p>
         <div className="stack">
           <button ref={ref} className="btn primary" style={{ minHeight: 52 }} onClick={onContinue}>
