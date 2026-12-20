@@ -1063,3 +1063,219 @@ a {
     display: none;
   }
 }
+
+/* ---------- Original pages view ---------- */
+.reader.original .stage {
+  gap: 8px;
+  padding: 0 4px;
+}
+.pbook {
+  display: flex;
+  position: relative;
+  box-shadow: var(--page-shadow);
+  border-radius: 3px;
+  cursor: default;
+  user-select: none;
+}
+.ppage {
+  position: relative;
+  background: #fff;
+  overflow: hidden;
+  flex: none;
+}
+.ppage canvas {
+  display: block;
+}
+.pbook.one .ppage {
+  border-radius: 3px;
+}
+.ppage.left {
+  border-radius: 3px 0 0 3px;
+}
+.ppage.right {
+  border-radius: 0 3px 3px 0;
+}
+/* A soft fold where the two pages meet, like the spine of a real book. */
+.ppage .gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 36px;
+  pointer-events: none;
+  z-index: 2;
+}
+.ppage .gutter.left {
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.035) 35%, transparent);
+}
+.ppage .gutter.right {
+  left: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.13), rgba(0, 0, 0, 0.035) 35%, transparent);
+}
+.reader.dark-pages .ppage canvas {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+.reader.dark-pages .ppage {
+  background: #141414;
+}
+.plink {
+  position: absolute;
+  z-index: 3;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.plink:hover,
+.plink:focus-visible {
+  background: rgba(31, 95, 91, 0.12);
+  outline: none;
+}
+.side-turn {
+  flex: none;
+  width: 40px;
+  height: 64px;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: opacity 0.25s, background 0.15s;
+}
+.side-turn svg {
+  width: 22px;
+  height: 22px;
+}
+.side-turn.next svg {
+  transform: scaleX(-1);
+}
+.side-turn:hover:not(:disabled) {
+  background: var(--chip);
+}
+.side-turn:disabled {
+  opacity: 0 !important;
+  cursor: default;
+}
+.reader.calm .side-turn {
+  opacity: 0;
+}
+@media (max-width: 700px) {
+  .side-turn {
+    display: none;
+  }
+}
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.page-input {
+  width: 72px;
+  font: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+}
+.popover .hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+.popover .check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--soft);
+  margin-top: 10px;
+}
+.cover.real {
+  aspect-ratio: auto;
+  padding: 0;
+  background: #fff;
+  border-radius: 2px 4px 4px 2px;
+  box-shadow: 0 6px 14px rgba(60, 45, 25, 0.18), 0 1px 2px rgba(60, 45, 25, 0.2);
+}
+.cover.real img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+.cover.real::after {
+  /* a hint of a spine */
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.18), transparent);
+}
+
+/* Selectable text over the page picture (adapted from PDF.js's viewer styles). */
+.textLayer {
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 1;
+  user-select: text;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  background: rgba(31, 95, 91, 0.3);
+  color: transparent;
+}
+.textLayer br::selection {
+  background: transparent;
+}
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}

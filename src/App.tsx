@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { loadPrefs, savePrefs, type Prefs } from './prefs';
 import { refresh, syncIfReady } from './sync/service';
 import { Library } from './ui/Library';
+import { PageReader } from './ui/PageReader';
 import { Reader } from './ui/Reader';
 import { Settings } from './ui/Settings';
 
@@ -54,7 +55,11 @@ export function App() {
   return (
     <>
       {route.name === 'read' ? (
-        <Reader key={route.id} bookId={route.id} prefs={prefs} setPrefs={setPrefs} close={close} />
+        prefs.layout === 'original' ? (
+          <PageReader key={route.id} bookId={route.id} prefs={prefs} setPrefs={setPrefs} close={close} />
+        ) : (
+          <Reader key={route.id} bookId={route.id} prefs={prefs} setPrefs={setPrefs} close={close} />
+        )
       ) : route.name === 'settings' ? (
         <Settings prefs={prefs} setPrefs={setPrefs} toast={setToast} />
       ) : (

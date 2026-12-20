@@ -53,6 +53,8 @@ export interface Book {
   ocrPages: number;
   createdAt: number;
   fileSize: number;
+  /** A small JPEG of the PDF's first page (data URL), shown as the cover on the shelf. */
+  cover?: string;
 }
 
 export interface ReadingPosition {
@@ -60,6 +62,8 @@ export interface ReadingPosition {
   blockId: string;
   /** Character offset inside the block. */
   offset: number;
+  /** 1-based PDF page you were on in the original-pages view. */
+  page?: number;
   /** 0..1 through the whole book, by words. */
   percent: number;
   updatedAt: number;

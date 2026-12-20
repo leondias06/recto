@@ -3,7 +3,8 @@ import { convertPdf, type ConvertProgress } from '../book/extract';
 import { formatAgo, formatMinutes, whereabouts } from '../book/progress';
 import type { Book, ReadingPosition } from '../book/types';
 import { dayKey, loadDaily, streak, type Prefs } from '../prefs';
-import { deleteBook, getBook, listBooks, listPositions, saveBook } from '../store/db';
+import { openPdf, renderCover } from '../book/pdf';
+import { deleteBook, getBook, getFile, listBooks, listPositions, saveBook } from '../store/db';
 import { recordDelete, syncIfReady } from '../sync/service';
 import { Cover } from './Cover';
 import { Icon } from './icons';
@@ -31,6 +32,33 @@ export function Library({ prefs, open, toast }: { prefs: Prefs; open: (id: strin
     const list = books.map((book) => ({ book, pos: byId.get(book.id) }));
     list.sort((a, b) => (b.pos?.lastOpenedAt ?? b.book.createdAt) - (a.pos?.lastOpenedAt ?? a.book.createdAt));
     setEntries(list);
+    // Books added before real covers existed get theirs now, one at a time.
+    const missing = books.filter((b) => !b.cover);
+    if (missing.length) {
+      void (async () => {
+        let changed = false;
+        for (const b of missing) {
+          const bytes = await getFile(b.id);
+          if (!bytes) continue;
+          const task = openPdf(bytes);
+          try {
+            const cover = await renderCover(await task.promise);
+            if (cover) {
+              await saveBook({ ...b, cover });
+              changed = true;
+            }
+          } catch {
+            /* keep the cloth cover */
+          } finally {
+            void task.destroy();
+          }
+        }
+        if (changed) {
+          const fresh = new Map((await listBooks()).map((b) => [b.id, b]));
+          setEntries((cur) => cur && cur.map((e) => ({ ...e, book: fresh.get(e.book.id) ?? e.book })));
+        }
+      })();
+    }
   }, []);
 
   useEffect(() => {
@@ -54,9 +82,6 @@ export function Library({ prefs, open, toast }: { prefs: Prefs; open: (id: strin
         const { book, bytes } = await convertPdf(f, (p) => setProgress({ name: f.name, p, index: i, count: pdfs.length }));
         if (await getBook(book.id)) {
           toast(`“${book.title}” is already on your shelf.`);
-        } else if (!book.totalWords) {
-          toast(`Couldn’t find any text in “${f.name}”.`);
-          continue;
         } else {
           await saveBook(book, bytes);
         }
@@ -142,7 +167,7 @@ export function Library({ prefs, open, toast }: { prefs: Prefs; open: (id: strin
                   return (
                     <div key={book.id} className="book-tile">
                       <a href={`#/read/${book.id}`} className="book-tile" style={{ gap: 10 }} aria-label={`${book.title}, ${pct}% read`}>
-                        <Cover id={book.id} title={book.title} pages={book.pageCount} ribbon={!!pos && pct > 0 && pct < 100} />
+                        <Cover id={book.id} title={book.title} pages={book.pageCount} image={book.cover} ribbon={!!pos && pct > 0 && pct < 100} />
                         <span className="title">{book.title}</span>
                         <span className="bar">
                           <span style={{ width: `${pct}%` }} />
@@ -238,18 +263,18 @@ function ContinueCard({ entry, open }: { entry: Entry; open: (id: string) => voi
   const w = whereabouts(book, i, pos?.offset ?? 0, pos?.wpm);
   return (
     <section className="card continue" aria-label="Continue reading">
-      <Cover id={book.id} title={book.title} pages={book.pageCount} large ribbon />
+      <Cover id={book.id} title={book.title} pages={book.pageCount} image={book.cover} large ribbon />
       <div className="stack" style={{ flex: '1 1 280px', gap: 12 }}>
         <div className="eyebrow">Continue reading</div>
         <h1>{book.title}</h1>
         <div className="chapter">{w.chapterTitle}</div>
         <div className="stack" style={{ gap: 8, maxWidth: 520 }}>
           <div className="bar">
-            <span style={{ width: `${w.percent * 100}%` }} />
+            <span style={{ width: `${(pos?.percent ?? w.percent) * 100}%` }} />
           </div>
           <div className="meta-row">
             <span>
-              {Math.round(w.percent * 100)}% of the book · last read {formatAgo(pos?.lastOpenedAt ?? 0)}
+              {Math.round((pos?.percent ?? w.percent) * 100)}% of the book · last read {formatAgo(pos?.lastOpenedAt ?? 0)}
             </span>
             <span>{formatMinutes(w.minutesLeftInChapter)} left in chapter</span>
           </div>
