@@ -121,8 +121,8 @@ describe('syncNow', () => {
     const { vault, header } = await Vault.create('correct horse battery', 1000);
     const laptop = memoryStore();
     const phone = memoryStore();
-    await laptop.saveBook(sampleBook('abc'), new Uint8Array([1, 2, 3]).buffer);
-    await laptop.savePosition(pos('abc', 100));
+    await laptop.saveBook(sampleBook('zzz-board'), new Uint8Array([1, 2, 3]).buffer);
+    await laptop.savePosition(pos('zzz-board', 100));
 
     const up = await syncNow(laptop, server, vault, header);
     expect(up.uploaded).toBe(1);
@@ -131,19 +131,20 @@ describe('syncNow', () => {
       expect(text).not.toContain('Secret');
       expect(text).not.toContain('Confidential');
     }
-    expect([...server.files.keys()].some((k) => k.includes('abc'))).toBe(false);
+    // Object names are salted hashes (hex), so the book id (not hex) can never appear in them.
+    expect([...server.files.keys()].some((k) => k.includes('zzz-board'))).toBe(false);
 
     const down = await syncNow(phone, server, vault, header);
     expect(down.downloaded).toBe(1);
-    expect(phone.books.get('abc')?.title).toBe('Confidential board report');
-    expect(new Uint8Array(phone.files.get('abc')!)).toEqual(new Uint8Array([1, 2, 3]));
-    expect(phone.positions.get('abc')?.updatedAt).toBe(100);
+    expect(phone.books.get('zzz-board')?.title).toBe('Confidential board report');
+    expect(new Uint8Array(phone.files.get('zzz-board')!)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(phone.positions.get('zzz-board')?.updatedAt).toBe(100);
 
     // Read further on the phone; the laptop picks it up.
-    await phone.savePosition(pos('abc', 200));
+    await phone.savePosition(pos('zzz-board', 200));
     await syncNow(phone, server, vault, header);
     await syncNow(laptop, server, vault, header);
-    expect(laptop.positions.get('abc')?.updatedAt).toBe(200);
+    expect(laptop.positions.get('zzz-board')?.updatedAt).toBe(200);
   });
 
   it('syncs highlights and notes, encrypted, and syncs their removal', async () => {
@@ -164,6 +165,16 @@ describe('syncNow', () => {
     await syncNow(phone, server, vault, header);
     await syncNow(laptop, server, vault, header);
     expect(laptop.notes.get('h1')?.deleted).toBe(true);
+  });
+});
+
+describe('merging pages read', () => {
+  it('adds up the pages read on every device', () => {
+    const books = { abc: { addedAt: 1, hasFile: true } };
+    const a = { ...emptyState(), books, positions: { abc: { ...pos('abc', 10), visited: '1-5' } } };
+    const b = { ...emptyState(), books, positions: { abc: { ...pos('abc', 20), visited: '8-9' } } };
+    expect(mergeState(a, b).positions.abc.visited).toBe('1-5,8-9');
+    expect(mergeState(b, a).positions.abc.visited).toBe('1-5,8-9');
   });
 });
 

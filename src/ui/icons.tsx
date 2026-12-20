@@ -34,6 +34,30 @@ export const Icon = {
   download: () => (
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" {...s} /></svg>
   ),
+  sparkle: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z" {...s} /></svg>
+  ),
+  play: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" {...s} fill="currentColor" /></svg>
+  ),
+  pause: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" {...s} strokeWidth={3} /></svg>
+  ),
+  listen: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z" {...s} /></svg>
+  ),
+  focus: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4M9 12h6" {...s} /></svg>
+  ),
+  map: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" {...s} /></svg>
+  ),
+  chart: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7" {...s} strokeWidth={2.4} /></svg>
+  ),
+  install: () => (
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14" {...s} /></svg>
+  ),
   trash: () => (
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" {...s} /></svg>
   ),

@@ -64,6 +64,10 @@ export interface ReadingPosition {
   offset: number;
   /** 1-based PDF page you were on in the original-pages view. */
   page?: number;
+  /** The pages covered in your most recent reading session, for "recap what I read". */
+  session?: { from: number; to: number };
+  /** Every page you've spent a few seconds on, as ranges like "1-5,8" (see book/visited.ts). */
+  visited?: string;
   /** 0..1 through the whole book, by words. */
   percent: number;
   updatedAt: number;

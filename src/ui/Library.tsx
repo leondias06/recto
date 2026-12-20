@@ -5,6 +5,7 @@ import type { Book, ReadingPosition } from '../book/types';
 import { dayKey, loadDaily, streak, type Prefs } from '../prefs';
 import { openPdf, renderCover } from '../book/pdf';
 import { deleteBook, getBook, getFile, listBooks, listPositions, saveBook } from '../store/db';
+import { onLaunchFiles } from '../install';
 import { recordDelete, syncIfReady } from '../sync/service';
 import { Cover } from './Cover';
 import { Icon } from './icons';
@@ -96,6 +97,11 @@ export function Library({ prefs, open, toast }: { prefs: Prefs; open: (id: strin
     void syncIfReady();
     if (lastId && pdfs.length === 1) open(lastId);
   };
+
+  // Files opened with "Open with > Recto" in Windows.
+  const importRef = useRef(importFiles);
+  importRef.current = importFiles;
+  useEffect(() => onLaunchFiles((files) => void importRef.current(files)), []);
 
   const remove = async (b: Book) => {
     if (!window.confirm(`Remove “${b.title}” from your library on every device?`)) return;

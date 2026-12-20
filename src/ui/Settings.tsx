@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatAgo } from '../book/progress';
 import type { Prefs } from '../prefs';
 import { getSupabaseSettings, lock, onStatus, refresh, saveSupabaseSettings, sendMagicLink, signOut, syncIfReady, unlock, type SyncStatus } from '../sync/service';
+import { AiSettings } from './AiSettings';
 import { TopBar } from './TopBar';
 
 export function Settings({ prefs, setPrefs, toast }: { prefs: Prefs; setPrefs: (p: Prefs) => void; toast: (m: string) => void }) {
@@ -191,11 +192,13 @@ export function Settings({ prefs, setPrefs, toast }: { prefs: Prefs; setPrefs: (
           </div>
         </section>
 
+        <AiSettings />
         <section className="card" aria-labelledby="privacy-h">
           <h2 id="privacy-h">Privacy</h2>
           <p>
             PDFs are converted inside your browser and never sent to a server for reading. With sync off, nothing leaves this device. With sync on, only encrypted
-            files are uploaded, under names that don’t reveal which document they are.
+            files are uploaded, under names that don’t reveal which document they are. The AI runs on this laptop too, so your questions and documents are
+            never sent to an AI company.
           </p>
         </section>
       </main>
