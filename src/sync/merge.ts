@@ -1,4 +1,5 @@
 import type { Annotation, ReadingPosition } from '../book/types';
+import { unionPages } from '../book/visited';
 
 /** The small encrypted file that tells each device what the others have done. */
 export interface SyncState {
@@ -36,7 +37,11 @@ export function mergeState(a: SyncState, b: SyncState): SyncState {
           // Time spent reading adds up across devices, so keep the larger total.
           minutesRead: Math.max(pos.minutesRead, prev?.minutesRead ?? 0),
           lastOpenedAt: Math.max(pos.lastOpenedAt, prev?.lastOpenedAt ?? 0),
+          visited: unionPages(prev?.visited, pos.visited) || undefined,
         };
+      } else if (pos.visited) {
+        // Older position, but its pages still count as read.
+        prev.visited = unionPages(prev.visited, pos.visited);
       }
     }
   }

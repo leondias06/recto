@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { onStatus, type SyncStatus } from '../sync/service';
 import { Icon, Logo } from './icons';
 
-export function TopBar({ active, children }: { active: 'library' | 'settings'; children?: ReactNode }) {
+export function TopBar({ active, children }: { active: 'library' | 'stats' | 'settings'; children?: ReactNode }) {
   const [sync, setSync] = useState<SyncStatus>({ kind: 'off' });
   useEffect(() => onStatus(setSync), []);
   const label =
@@ -15,6 +15,9 @@ export function TopBar({ active, children }: { active: 'library' | 'settings'; c
       <nav className="nav" aria-label="Main">
         <a href="#/" aria-current={active === 'library' ? 'page' : undefined}>
           Library
+        </a>
+        <a href="#/stats" aria-current={active === 'stats' ? 'page' : undefined}>
+          Stats
         </a>
         <a href="#/settings" aria-current={active === 'settings' ? 'page' : undefined}>
           Settings

@@ -168,6 +168,16 @@ describe('syncNow', () => {
   });
 });
 
+describe('merging pages read', () => {
+  it('adds up the pages read on every device', () => {
+    const books = { abc: { addedAt: 1, hasFile: true } };
+    const a = { ...emptyState(), books, positions: { abc: { ...pos('abc', 10), visited: '1-5' } } };
+    const b = { ...emptyState(), books, positions: { abc: { ...pos('abc', 20), visited: '8-9' } } };
+    expect(mergeState(a, b).positions.abc.visited).toBe('1-5,8-9');
+    expect(mergeState(b, a).positions.abc.visited).toBe('1-5,8-9');
+  });
+});
+
 describe('merging highlights', () => {
   it('keeps the newest edit of each highlight', () => {
     const books = { abc: { addedAt: 1, hasFile: true } };

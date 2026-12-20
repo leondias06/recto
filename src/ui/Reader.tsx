@@ -569,6 +569,11 @@ export function TypePanel({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Pre
           <input type="checkbox" checked={prefs.darkPages} onChange={(e) => set({ darkPages: e.target.checked })} /> Dark pages (pictures will look inverted)
         </label>
       )}
+      {prefs.layout === 'original' && (
+        <label className="check">
+          <input type="checkbox" checked={prefs.ruler} onChange={(e) => set({ ruler: e.target.checked })} /> Reading ruler in focus mode
+        </label>
+      )}
       {prefs.layout === 'reflow' && (
         <>
       <h3>Font</h3>

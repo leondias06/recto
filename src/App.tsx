@@ -5,13 +5,15 @@ import { Library } from './ui/Library';
 import { PageReader } from './ui/PageReader';
 import { Reader } from './ui/Reader';
 import { Settings } from './ui/Settings';
+import { Stats } from './ui/Stats';
 
-type Route = { name: 'library' } | { name: 'read'; id: string } | { name: 'settings' };
+type Route = { name: 'library' } | { name: 'read'; id: string } | { name: 'settings' } | { name: 'stats' };
 
 function parse(hash: string): Route {
   const m = hash.match(/^#\/read\/([a-f0-9]{64})/);
   if (m) return { name: 'read', id: m[1] };
   if (hash.startsWith('#/settings')) return { name: 'settings' };
+  if (hash.startsWith('#/stats')) return { name: 'stats' };
   return { name: 'library' };
 }
 
@@ -60,6 +62,8 @@ export function App() {
         ) : (
           <Reader key={route.id} bookId={route.id} prefs={prefs} setPrefs={setPrefs} close={close} />
         )
+      ) : route.name === 'stats' ? (
+        <Stats />
       ) : route.name === 'settings' ? (
         <Settings prefs={prefs} setPrefs={setPrefs} toast={setToast} />
       ) : (

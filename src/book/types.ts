@@ -66,6 +66,8 @@ export interface ReadingPosition {
   page?: number;
   /** The pages covered in your most recent reading session, for "recap what I read". */
   session?: { from: number; to: number };
+  /** Every page you've spent a few seconds on, as ranges like "1-5,8" (see book/visited.ts). */
+  visited?: string;
   /** 0..1 through the whole book, by words. */
   percent: number;
   updatedAt: number;
