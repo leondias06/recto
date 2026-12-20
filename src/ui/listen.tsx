@@ -11,11 +11,12 @@ import { Icon } from './icons';
 
 /** The sentences on a page, from the book's text. */
 export function sentencesOnPage(book: Book, page: number): string[] {
-  const text = book.blocks
+  // Each block on its own, so a heading is read as a heading, not run into the first sentence.
+  return book.blocks
     .filter((b) => b.page === page)
-    .map((b) => b.text)
-    .join(' ');
-  return (text.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? []).map((s) => s.trim()).filter((s) => /[\p{L}\p{N}]/u.test(s));
+    .flatMap((b) => b.text.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [])
+    .map((s) => s.trim())
+    .filter((s) => /[\p{L}\p{N}]/u.test(s));
 }
 
 const SPEEDS = [0.8, 1, 1.2, 1.5, 1.8];
